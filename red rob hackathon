@@ -1,0 +1,126 @@
+import math
+from collections import defaultdict
+
+SKILL_ALIASES = {
+    "python": "python", "pyhton": "python", "java": "java", 
+    "javascript": "javascript", "javascrpit": "javascript", "js": "javascript", 
+    "typescript": "typescript", "typescrpit": "typescript", 
+    "c++": "cpp", "cpp": "cpp", "r": "", "kotlin": "kotlin",
+    "machinelearning": "machine learning", "machine learning": "machine_learning", 
+    "ml": "machine_learning", "sklearn": "machine_learning", 
+    "deeplearning": "deep_learning", "deep learning": "deep_learning", "deep-learning": "deep learning", 
+    "tensorflow": "tensorflow", "pytorch": "pytorch", "keras": "keras", 
+    "nip": "nlp", "bert": "bert", "xgboost": "xgboost", 
+    "feature engineering": "feature_engineering", "statistics": "statistics", "stats": "statistics", 
+    "regression": "regression", "clustering": "clustering", 
+    "data-viz": "data visualization", "data visualization": "data visualization", "data viz": "data visualization", 
+    "matplotlib": "data_visualization", "tableau": "data visualization", 
+    "power-bi": "data_visualization", "power bi": "data visualization", "powerbi": "data_visualization", 
+    "pandas": "pandas", "numpy": "numpy", 
+    "react": "react", "reacts": "react", "reactjs": "react", 
+    "vue": "vue", "vue.js": "vue", "vuejs": "vue", 
+    "redux": "redux", "tailwind": "tailwind", 
+    "html/css": "html css", "html css": "html css", "html": "html css", "css": "html css", 
+    "jest": "jest", "graphql": "graphql", 
+    "node.js": "nodejs", "nodejs": "nodejs", "node js": "nodejs", 
+    "flask": "flask", "spring boot": "spring boot", "springboot": "spring_boot", 
+    "rest api": "rest api", "rest": "rest_api", "restapi": "rest_api", 
+    "microservices": "microservices", 
+    "sql": "sql", "mysql": "mysql", "mysq": "mysql", 
+    "postgresql": "postgresql", "postgres": "postgresql", 
+    "mongodb": "mongodb", "redis": "redis", 
+    "docker": "docker", "kubernetes": "kubernetes", "kubernates": "kubernetes", "k8s": "kubernetes", 
+    "ci/cd": "ci cd", "cicd": "ci_cd", "ci ca": "ci cd", "aws": "aws", 
+    "android": "android", "firebase": "firebase", 
+    "algorithms": "algorithms", "algoritms": "algorithms", 
+    "data structure": "data_structures", "data structures": "data structures", 
+    "competitive programming": "competitive_programming", 
+    "ui/ux": "ui ux", "ui ux": "ui ux", "figma": "figma"
+}
+
+resumes = [
+    ("01", "Arjun Sharma", "Pyhton, Machine Learning, SQL, pandas, numpy, Deep-learning"),
+    ("02", "Priya Nair", "JavaScrpit, Reacts, Node.JS, MongoDb, REST api, HTML/CSS"),
+    ("03", "Rahul Gupta", "Java, Spring Boot, MySql, Microservices, Docker, kubernates"),
+    ("04", "Sneha Patel", "Python, TensorFlow, Keras, NLP, BERT, data-viz, matplotlib"),
+    ("05", "Vikram Singh", "C++, Algoritms, Data Structure, competitive programming, python"),
+    ("06", "Ananya Krishnan", "javascript, vue.js, python, flask, PostgreSQL, AWS, CI/CD"),
+    ("07", "Karan Mehta", "Python, Sklearn, XGboost, feature engineering, SQL, tableau"),
+    ("08", "Deepika Rao", "Java, Android, Kotlin, Firebase, REST, UI/UX, figma"),
+    ("09", "Aditya Kumar", "Reactjs, TypeScrpit, GraphQL, redux, tailwind, nodejs, jest"),
+    ("10", "Meera Iyer", "python, R, statistics, ML, regression, clustering, Power-Bl")
+]
+
+jds = {
+    "JD-1": {"title": "Kakao (ML Engineer)", "reqs": "Python, Machine Learning, Deep Learning, TensorFlow, PyTorch, SQL, Data Visualization, NLP, BERT, Feature Engineering, Statistics"},
+    "JD-2": {"title": "Naver (Backend Engineer)", "reqs": "Java, Spring Boot, MySQL, PostgreSQL, Microservices, Docker, Kubernetes, REST API, CI/CD, Redis"},
+    "JD-3": {"title": "Line (Frontend Engineer)", "reqs": "JavaScript, React, Vue, TypeScript, REST API, HTML/CSS, Node.js, GraphQL, Redux, Jest, AWS"}
+}
+
+def clean_skills(raw_text):
+    tokens = [t.strip().lower() for t in raw_text.split(",")]
+    cleaned = set()
+    for t in tokens:
+        if t in SKILL_ALIASES and SKILL_ALIASES[t]:
+            cleaned.add(SKILL_ALIASES[t])
+    return sorted(list(cleaned))
+
+doc_counts = defaultdict(int)
+vocab = set()
+parsed_resumes = {}
+
+for _, name, skills_raw in resumes:
+    skills = clean_skills(skills_raw)
+    parsed_resumes[name] = skills
+    for s in skills:
+        vocab.add(s)
+        doc_counts[s] += 1
+
+vocab = sorted(list(vocab))
+total_docs = 10
+
+res_vectors = {}
+for name, skills in parsed_resumes.items():
+    n_skills = len(skills)
+    vec = []
+    for v in vocab:
+        if v in skills:
+            tf = 1 / n_skills
+            idf = math.log(total_docs / doc_counts[v])
+            vec.append(tf * idf)
+        else:
+            vec.append(0.0)
+    res_vectors[name] = vec
+
+jd_vectors = {}
+for j_id, j_data in jds.items():
+    j_skills = clean_skills(j_data["reqs"])
+    jd_vectors[j_id] = [1.0 if v in j_skills else 0.0 for v in vocab]
+
+def get_mag(v):
+    return math.sqrt(sum(x**2 for x in v))
+
+def get_cosine(v1, v2):
+    dot = sum(a * b for a, b in zip(v1, v2))
+    m1, m2 = get_mag(v1), get_mag(v2)
+    if m1 == 0 or m2 == 0:
+        return 0.0
+    return dot / (m1 * m2)
+
+for j_id, j_data in jds.items():
+    target_vec = jd_vectors[j_id]
+    match_scores = []
+    
+    for name, candidate_vec in res_vectors.items():
+        score = get_cosine(candidate_vec, target_vec)
+        match_scores.append((name, score))
+        
+    match_scores.sort(key=lambda x: (-x[1], x[0]))
+    top_picks = match_scores[:3]
+    
+    output_str = ", ".join([f"{name} ({score:.2f})" for name, score in top_picks])
+    
+    print(j_id)
+    print(j_data["title"])
+    print(output_str)
+    print()
